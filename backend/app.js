@@ -3,6 +3,7 @@ const cors = require('cors');
 const session = require('express-session');
 const pgSession = require('connect-pg-simple')(session);
 const env = require('./config/env');
+const { createCorsOptions } = require('./config/cors');
 const { pool } = require('./config/db');
 
 const authRoutes = require('./routes/auth.routes');
@@ -18,15 +19,7 @@ app.disable('x-powered-by');
 
 if (env.trustProxy) app.set('trust proxy', env.trustProxy);
 
-app.use(cors({
-    origin(origin, callback) {
-        if (!origin || env.clientUrls.includes(origin.replace(/\/$/, ''))) return callback(null, true);
-        const error = new Error('Origin is not allowed by CORS.');
-        error.statusCode = 403;
-        return callback(error);
-    },
-    credentials: true
-}));
+app.use(cors(createCorsOptions(env)));
 
 app.use(express.json({ limit: '1mb' }));
 app.use((req, res, next) => {
@@ -42,6 +35,7 @@ app.use(session({
     }),
     name: env.session.name,
     secret: env.session.secret,
+    proxy: env.isProduction,
     resave: false,
     saveUninitialized: false,
     cookie: {

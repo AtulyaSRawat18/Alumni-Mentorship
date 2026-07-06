@@ -384,6 +384,14 @@ security headers.
 Because Vercel and Render use different sites, production sessions use `Secure` and
 `SameSite=None`. Axios sends credentials on every request.
 
+### CORS and Vercel previews
+
+The API uses a reusable dynamic origin validator. Credentialed CORS cannot use a wildcard origin,
+so configured production origins are matched exactly. In development, the local Vite origin is
+allowed. In production, HTTPS subdomains of `vercel.app` are accepted for generated preview
+deployments; HTTP, lookalike domains, custom ports, and unrelated origins are rejected. Missing
+origins remain valid for health checks and server-to-server requests.
+
 ## Build Commands
 
 ```bash
@@ -397,8 +405,9 @@ npm run dev:backend # Express with nodemon
 
 ## Common Deployment Issues
 
-- **CORS rejection:** `CLIENT_URL` must exactly match the browser origin, including scheme and
-  excluding paths. Remove a trailing slash or list multiple exact origins separated by commas.
+- **CORS rejection:** `CLIENT_URL` must exactly match the production browser origin, including
+  scheme and excluding paths. Remove a trailing slash or list multiple exact custom origins
+  separated by commas. HTTPS Vercel preview subdomains are accepted automatically.
 - **Login succeeds but the session disappears:** production requires HTTPS,
   `SESSION_COOKIE_SECURE=true`, `SESSION_COOKIE_SAME_SITE=none`, and `TRUST_PROXY=1`.
 - **Database connection fails:** use the complete Neon connection string and retain its TLS query

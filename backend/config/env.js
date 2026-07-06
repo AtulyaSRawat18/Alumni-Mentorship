@@ -46,6 +46,9 @@ if (!['lax', 'strict', 'none'].includes(sameSite)) {
 const secureCookie = boolean('SESSION_COOKIE_SECURE');
 if (isProduction && !secureCookie) throw new Error('SESSION_COOKIE_SECURE must be true in production.');
 if (sameSite === 'none' && !secureCookie) throw new Error('SameSite=None requires SESSION_COOKIE_SECURE=true.');
+if (isProduction && sameSite !== 'none') throw new Error('SESSION_COOKIE_SAME_SITE must be none in production.');
+if (!isProduction && secureCookie) throw new Error('SESSION_COOKIE_SECURE must be false in development.');
+if (!isProduction && sameSite !== 'lax') throw new Error('SESSION_COOKIE_SAME_SITE must be lax in development.');
 
 const sessionSecret = required('SESSION_SECRET');
 if (isProduction && sessionSecret.length < 32) {
@@ -56,6 +59,8 @@ const clientUrls = required('CLIENT_URL')
     .split(',')
     .map(value => value.trim().replace(/\/$/, ''))
     .filter(Boolean);
+const proxySetting = trustProxy('TRUST_PROXY');
+if (isProduction && !proxySetting) throw new Error('TRUST_PROXY must be enabled in production.');
 
 module.exports = {
     nodeEnv,
@@ -70,7 +75,7 @@ module.exports = {
         maxAge: integer('SESSION_COOKIE_MAX_AGE_MS'),
         domain: optional('SESSION_COOKIE_DOMAIN') || undefined
     },
-    trustProxy: trustProxy('TRUST_PROXY'),
+    trustProxy: proxySetting,
     database: {
         connectionString: optional('DATABASE_URL'),
         host: optional('DB_HOST'),
