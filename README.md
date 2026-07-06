@@ -262,35 +262,162 @@ tests/            Automated test workspace
 
 Foreign keys enforce ownership relationships. Role-check triggers prevent non-Students and non-Mentors from occupying booking participant columns. A partial unique index prevents duplicate pending requests, and update triggers maintain timestamps.
 
-## Local Setup
+## Production Architecture
 
-1. Install Node.js and PostgreSQL 15 or later.
-2. Run `npm install`.
-3. Copy `.env.example` to `.env` and set PostgreSQL credentials and a strong `SESSION_SECRET`.
-4. Create an `alumni_platform` database.
-5. Run `database/schema.sql`, followed optionally by `database/seed.sql`.
-6. Start the backend with `npm start`.
-7. In a second terminal, start the React frontend with `npm run dev`.
-8. Open `http://localhost:5173`.
+```text
+Browser
+  |
+  | HTTPS
+  v
+Vercel (React + Vite static application)
+  |
+  | Credentialed REST requests using VITE_API_URL
+  v
+Render (Node.js + Express API)
+  |
+  | TLS PostgreSQL connection using DATABASE_URL
+  v
+Neon PostgreSQL (application data + persistent sessions)
+```
 
-For an existing database, apply migrations in milestone order instead of recreating the schema.
+Local and hosted environments use the same code. Only environment values change.
 
-## Environment Variables
+## Running Locally
 
-| Variable | Purpose | Default |
+1. Install Node.js 20+, PostgreSQL 15+, and project dependencies with `npm install`.
+2. Copy `.env.example` to `.env`.
+3. Copy `frontend/.env.example` to `frontend/.env`.
+4. Set local PostgreSQL credentials in `.env`; leave `DATABASE_URL` empty.
+5. Create the database named by `DB_NAME`.
+6. Apply `database/schema.sql`. Optionally apply `database/seed.sql` or run `npm run seed:demo`.
+7. Start the backend with `npm start`.
+8. Start Vite in a second terminal with `npm run dev`.
+9. Open the Vite address shown in the terminal.
+
+For an existing database, apply the idempotent migrations rather than rerunning the destructive
+canonical schema.
+
+## Environment Configuration
+
+The backend fails fast when required configuration is missing. No secret or deployed URL has a
+source-code fallback.
+
+### Backend variables
+
+| Variable | Required | Purpose |
 | --- | --- | --- |
-| `PORT` | HTTP port | `3000` |
-| `NODE_ENV` | Runtime environment | `development` |
-| `SESSION_SECRET` | Session signing secret; required in production | Development fallback |
-| `CLIENT_ORIGIN` | Credentialed CORS origin; required in production | Dynamic in development |
-| `DB_HOST` | PostgreSQL host | `localhost` |
-| `DB_PORT` | PostgreSQL port | `5432` |
-| `DB_NAME` | Database name | `alumni_platform` |
-| `DB_USER` | Database user | `postgres` |
-| `DB_PASSWORD` | Database password | Required at startup |
-| `DB_POOL_MAX` | Maximum pooled connections | `10` |
-| `DB_IDLE_TIMEOUT_MS` | Idle connection timeout | `30000` |
-| `VITE_API_URL` | Frontend API base URL | `/api` through the Vite proxy |
+| `NODE_ENV` | Yes | `development` locally; `production` on Render |
+| `PORT` | Yes | API listener; Render injects this automatically |
+| `DATABASE_URL` | Hosted | Neon connection string; takes precedence over individual `DB_*` values |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Local | Individual PostgreSQL connection values used when `DATABASE_URL` is empty |
+| `DB_SSL` | No | Enables certificate-verified TLS for individual `DB_*` connections |
+| `DB_POOL_MAX` | No | Application connection-pool limit |
+| `DB_IDLE_TIMEOUT_MS` | No | Idle connection timeout |
+| `DB_CONNECTION_TIMEOUT_MS` | No | Connection attempt timeout |
+| `SESSION_SECRET` | Yes | Random session-signing secret; minimum 32 characters in production |
+| `CLIENT_URL` | Yes | Allowed frontend origin; comma-separated exact origins are supported |
+| `SESSION_COOKIE_NAME` | Yes | Session cookie name |
+| `SESSION_COOKIE_SECURE` | Yes | `false` locally and `true` in production |
+| `SESSION_COOKIE_SAME_SITE` | Yes | `lax` locally and `none` for separate Vercel/Render origins |
+| `SESSION_COOKIE_MAX_AGE_MS` | Yes | Session lifetime in milliseconds |
+| `SESSION_COOKIE_DOMAIN` | No | Leave empty unless using a compatible custom parent domain |
+| `TRUST_PROXY` | Yes | `false` locally and `1` behind Render's proxy |
+
+### Frontend variable
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `VITE_API_URL` | Yes | Absolute Render API origin in production; local API origin during development |
+
+Never expose `DATABASE_URL`, `DB_PASSWORD`, or `SESSION_SECRET` as `VITE_*` variables. Vite embeds
+all `VITE_*` values into browser assets.
+
+## Database Setup
+
+### Local PostgreSQL
+
+Use the individual `DB_*` variables. `DATABASE_URL` must be empty. Apply `database/schema.sql` to a
+new database, then optionally load seed data.
+
+### Neon PostgreSQL
+
+1. Create a Neon project and database.
+2. In Neon **Connect**, copy the connection string. A pooled runtime connection is recommended;
+   keep `sslmode=require` and any channel-binding parameter Neon provides.
+3. Use Neon SQL Editor with the direct connection to apply `database/schema.sql` for a fresh
+   deployment. Use the migration files for an existing schema.
+4. Save the pooled connection string as Render's `DATABASE_URL` secret.
+5. Do not commit the connection string or place it in Vercel.
+
+The backend automatically prefers `DATABASE_URL`. PostgreSQL-backed sessions are stored in
+`user_sessions`, which is created on first startup when absent.
+
+## Render Backend Deployment
+
+The included `render.yaml` defines the Node web service.
+
+1. Push the deployment branch to GitHub and create a Render Blueprint from the repository.
+2. Provide the prompted `DATABASE_URL` and `CLIENT_URL` values.
+3. Set `CLIENT_URL` to the final Vercel frontend origin without a trailing slash.
+4. Render generates `SESSION_SECRET`; never copy it into frontend settings.
+5. Deploy and verify `/health` returns a successful response.
+
+Render commands:
+
+```text
+Build: npm ci --omit=dev
+Start: npm start
+Health check: /health
+```
+
+## Vercel Frontend Deployment
+
+The included `vercel.json` selects Vite, publishes `dist`, adds SPA route rewrites, and applies basic
+security headers.
+
+1. Import the same GitHub repository into Vercel.
+2. Keep the repository root as the project root.
+3. Add `VITE_API_URL` with the deployed Render API origin, without a trailing slash.
+4. Deploy using `npm run build`; Vercel serves the generated `dist` directory.
+5. Copy the resulting frontend origin into Render's `CLIENT_URL`, then redeploy the backend.
+
+Because Vercel and Render use different sites, production sessions use `Secure` and
+`SameSite=None`. Axios sends credentials on every request.
+
+## Build Commands
+
+```bash
+npm ci             # reproducible dependency install
+npm test           # backend service tests
+npm run build      # production frontend build to dist/
+npm start          # Express API
+npm run dev        # Vite development server
+npm run dev:backend # Express with nodemon
+```
+
+## Common Deployment Issues
+
+- **CORS rejection:** `CLIENT_URL` must exactly match the browser origin, including scheme and
+  excluding paths. Remove a trailing slash or list multiple exact origins separated by commas.
+- **Login succeeds but the session disappears:** production requires HTTPS,
+  `SESSION_COOKIE_SECURE=true`, `SESSION_COOKIE_SAME_SITE=none`, and `TRUST_PROXY=1`.
+- **Database connection fails:** use the complete Neon connection string and retain its TLS query
+  parameters. Confirm the database schema has been applied.
+- **Direct-link 404 on Vercel:** keep `vercel.json` at repository root so SPA routes rewrite to
+  `index.html`.
+- **Frontend still calls an old backend:** Vite variables are build-time values. Update
+  `VITE_API_URL` and redeploy Vercel.
+- **Render health check fails:** confirm the service receives `PORT`, can reach Neon, and starts with
+  `npm start`.
+
+## Production Checklist
+
+- Set every required Render and Vercel environment value.
+- Use a strong generated session secret and Neon TLS connection string.
+- Apply the database schema before serving traffic.
+- Confirm `/health`, login, logout, and a credentialed protected request.
+- Confirm Render `CLIENT_URL` and Vercel `VITE_API_URL` point to each other correctly.
+- Keep `.env` files, database dumps, and platform credentials outside Git.
 
 ## React Frontend
 
@@ -318,16 +445,10 @@ npm run preview   # Preview the production build
 npm run dev:backend # Backend with nodemon
 ```
 
-Vite proxies `/api` to `http://localhost:3000` in development. Axios sends credentials on every request, and the Auth Context restores the server session through `/auth/me` after refresh.
+The central Axios client reads only `VITE_API_URL`, sends credentials on every request, and restores
+the server session through `/auth/me` after refresh.
 
 The interface implements Student and Mentor dashboards, mentor discovery/profile/booking, complete booking management, discussion posts/comments, account editing, Mentor profile onboarding, protected routes, responsive navigation, validation, loading/error/empty states, confirmation modals, and toast feedback.
-
-## Production Notes
-
-- HTTPS deployments set `NODE_ENV=production`, enabling secure session cookies and proxy trust.
-- Replace Express's default in-memory session store with a shared persistent store before horizontal scaling or production deployment.
-- Configure an explicit trusted CORS origin for deployment.
-- Add rate limiting, CSRF protection, structured logging, and secret management at the deployment boundary.
 
 ## Documentation
 
@@ -343,5 +464,4 @@ The interface implements Student and Mentor dashboards, mentor discovery/profile
 - Notifications
 - Feedback and Ratings
 - Automated unit, integration, and authorization tests
-- Persistent production session storage
-- Deployment and observability
+- Notifications and deployment observability

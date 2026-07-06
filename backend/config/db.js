@@ -1,23 +1,30 @@
-require('dotenv').config({ quiet: true });
-
 const { Pool } = require('pg');
+const env = require('./env');
+
+const database = env.database;
+if (!database.connectionString && !(database.host && database.port && database.database && database.user && database.password)) {
+    throw new Error('Set DATABASE_URL or all of DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASSWORD.');
+}
+
+const connection = database.connectionString
+    ? { connectionString: database.connectionString }
+    : {
+        host: database.host,
+        port: database.port,
+        database: database.database,
+        user: database.user,
+        password: database.password,
+        ...(database.ssl ? { ssl: { rejectUnauthorized: true } } : {})
+    };
 
 const pool = new Pool({
-    host: process.env.DB_HOST || 'localhost',
-    port: Number(process.env.DB_PORT) || 5432,
-    database: process.env.DB_NAME || 'alumni_platform',
-    user: process.env.DB_USER || 'postgres',
-    password: process.env.DB_PASSWORD || '',
-    connectionTimeoutMillis: 5000,
-    idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS) || 30000,
-    max: Number(process.env.DB_POOL_MAX) || 10
+    ...connection,
+    connectionTimeoutMillis: database.connectionTimeoutMillis,
+    idleTimeoutMillis: database.idleTimeoutMillis,
+    max: database.max
 });
 
 async function testConnection() {
-    if (!process.env.DB_PASSWORD) {
-        throw new Error('DB_PASSWORD is not configured. Create a .env file from .env.example and set your PostgreSQL password.');
-    }
-
     try {
         const client = await pool.connect();
         console.log('PostgreSQL connected successfully');

@@ -2,19 +2,21 @@
 
 ## Overview
 
-The Alumni Mentorship Platform is a localhost-first full-stack web application. It uses a simple browser frontend, an Express REST API backend, PostgreSQL for relational data, and basic session authentication to teach the fundamentals of full-stack system design.
+The Alumni Mentorship Platform is a full-stack React application with an Express REST API,
+PostgreSQL persistence, and server-side session authentication. The same environment-driven code
+runs locally or as a Vercel frontend, Render API, and Neon PostgreSQL deployment.
 
 ## Tech Stack
 
 | Layer | Technology | Why |
 | --- | --- | --- |
-| Frontend | HTML + CSS + Vanilla JS | Learn fundamentals |
+| Frontend | React + Vite | Component-based responsive browser application |
 | Backend | Node.js + Express | Simple, industry relevant |
 | Database | PostgreSQL | Proper relational database |
 | Authentication | Build basic session auth yourself | Understand principles |
 | API | REST | Simpler than GraphQL |
 | Version Control | Git | Essential |
-| Deployment | Localhost initially | Focus on system design |
+| Deployment | Vercel + Render + Neon | Managed frontend, API, and PostgreSQL infrastructure |
 
 ## High-Level Flow
 
@@ -203,14 +205,9 @@ Admin:
 - View dashboard summaries.
 - Manage users, posts, comments, and platform data if admin features are added.
 
-## Local Development
+## Runtime Environments
 
-Initial deployment target is localhost.
-
-Expected services:
-
-- PostgreSQL running locally.
-- Express backend running on a local port such as `3000`.
-- Frontend served statically or opened locally during early development.
-
-Later, the frontend can be served by Express or a simple static server.
+Local development uses Vite, Express, and a local PostgreSQL instance. Production serves the React
+build from Vercel, runs Express on Render, and connects to Neon through `DATABASE_URL`. Environment
+variables select origins, database connectivity, proxy trust, and cookie policy without changing
+application code.

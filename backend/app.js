@@ -1,8 +1,9 @@
-require('dotenv').config({ quiet: true });
-
 const express = require('express');
 const cors = require('cors');
 const session = require('express-session');
+const pgSession = require('connect-pg-simple')(session);
+const env = require('./config/env');
+const { pool } = require('./config/db');
 
 const authRoutes = require('./routes/auth.routes');
 const mentorRoutes = require('./routes/mentor.routes');
@@ -13,20 +14,17 @@ const dashboardRoutes = require('./routes/dashboard.routes');
 const { notFoundHandler, errorHandler } = require('./middleware/error.middleware');
 
 const app = express();
-const isProduction = process.env.NODE_ENV === 'production';
-
-if (isProduction && (!process.env.SESSION_SECRET || !process.env.CLIENT_ORIGIN)) {
-    throw new Error('SESSION_SECRET and CLIENT_ORIGIN must be configured in production.');
-}
-
 app.disable('x-powered-by');
 
-if (isProduction) {
-    app.set('trust proxy', 1);
-}
+if (env.trustProxy) app.set('trust proxy', env.trustProxy);
 
 app.use(cors({
-    origin: process.env.CLIENT_ORIGIN || true,
+    origin(origin, callback) {
+        if (!origin || env.clientUrls.includes(origin.replace(/\/$/, ''))) return callback(null, true);
+        const error = new Error('Origin is not allowed by CORS.');
+        error.statusCode = 403;
+        return callback(error);
+    },
     credentials: true
 }));
 
@@ -37,14 +35,21 @@ app.use((req, res, next) => {
 });
 
 app.use(session({
-    secret: process.env.SESSION_SECRET || 'development_session_secret',
+    store: new pgSession({
+        pool,
+        tableName: 'user_sessions',
+        createTableIfMissing: true
+    }),
+    name: env.session.name,
+    secret: env.session.secret,
     resave: false,
     saveUninitialized: false,
     cookie: {
         httpOnly: true,
-        sameSite: 'lax',
-        secure: isProduction,
-        maxAge: 1000 * 60 * 60 * 24
+        sameSite: env.session.sameSite,
+        secure: env.session.secure,
+        maxAge: env.session.maxAge,
+        domain: env.session.domain
     }
 }));
 

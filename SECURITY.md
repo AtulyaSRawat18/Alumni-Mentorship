@@ -17,7 +17,7 @@ suggested mitigation. You can expect an acknowledgement within seven days.
 
 - Never commit `.env` files, credentials, private keys, or production data.
 - Use a unique, cryptographically random `SESSION_SECRET` in production.
-- Restrict `CLIENT_ORIGIN` to the deployed frontend origin.
+- Restrict `CLIENT_URL` to the deployed frontend origin.
 - Use a least-privilege PostgreSQL account and encrypted connections in
   production.
 - Keep dependencies current and review automated security alerts.

@@ -1,7 +1,5 @@
-require('dotenv').config({ quiet: true });
-
 const bcrypt = require('bcrypt');
-const { Pool } = require('pg');
+const { pool } = require('../backend/config/db');
 
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD || 'Demo@2026';
 
@@ -113,12 +111,6 @@ const requests = [
     ['Mobile application portfolio review', 'Please advise how to present architecture decisions, testing, and release work in my mobile portfolio.'],
     ['Robotics graduate study roadmap', 'I want to assess my preparation for robotics graduate programs and choose a focused capstone project.']
 ];
-
-const pool = new Pool({
-    host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT) || 5432,
-    database: process.env.DB_NAME || 'alumni_platform', user: process.env.DB_USER || 'postgres',
-    password: process.env.DB_PASSWORD || ''
-});
 
 async function upsertUser(client, name, email, hash, role) {
     const result = await client.query(
