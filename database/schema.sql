@@ -10,7 +10,9 @@ DROP TABLE IF EXISTS mentor_availability CASCADE;
 DROP TABLE IF EXISTS mentor_skills CASCADE;
 DROP TABLE IF EXISTS mentor_profiles CASCADE;
 DROP TABLE IF EXISTS users CASCADE;
+DROP TYPE IF EXISTS meeting_mode_enum CASCADE;
 DROP FUNCTION IF EXISTS set_updated_at() CASCADE;
+DROP FUNCTION IF EXISTS set_meeting_last_updated() CASCADE;
 DROP FUNCTION IF EXISTS enforce_mentor_profile_user_role() CASCADE;
 DROP FUNCTION IF EXISTS enforce_booking_user_roles() CASCADE;
 
@@ -18,6 +20,39 @@ CREATE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TYPE meeting_mode_enum AS ENUM (
+    'Google Meet',
+    'Zoom',
+    'Microsoft Teams',
+    'Phone Call',
+    'In Person',
+    'Other'
+);
+
+CREATE FUNCTION set_meeting_last_updated()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF ROW(
+        NEW.meeting_mode,
+        NEW.meeting_link,
+        NEW.meeting_location,
+        NEW.mentor_contact,
+        NEW.mentor_message,
+        NEW.meeting_notes
+    ) IS DISTINCT FROM ROW(
+        OLD.meeting_mode,
+        OLD.meeting_link,
+        OLD.meeting_location,
+        OLD.mentor_contact,
+        OLD.mentor_message,
+        OLD.meeting_notes
+    ) THEN
+        NEW.meeting_last_updated = CURRENT_TIMESTAMP;
+    END IF;
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -170,6 +205,14 @@ CREATE TABLE bookings (
     duration_minutes INTEGER NOT NULL,
     session_mode VARCHAR(20) NOT NULL,
     message TEXT NOT NULL,
+    meeting_mode meeting_mode_enum,
+    meeting_link VARCHAR(1000),
+    meeting_location VARCHAR(500),
+    mentor_contact VARCHAR(500),
+    mentor_message VARCHAR(500),
+    meeting_last_updated TIMESTAMPTZ,
+    meeting_notes TEXT,
+    last_modified_by INTEGER,
     status VARCHAR(20) NOT NULL DEFAULT 'Pending',
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -181,6 +224,10 @@ CREATE TABLE bookings (
         FOREIGN KEY (mentor_id)
         REFERENCES users(id)
         ON DELETE CASCADE,
+    CONSTRAINT bookings_last_modified_by_fk
+        FOREIGN KEY (last_modified_by)
+        REFERENCES users(id)
+        ON DELETE SET NULL,
     CONSTRAINT bookings_status_check
         CHECK (status IN ('Pending', 'Accepted', 'Rejected', 'Completed', 'Cancelled')),
     CONSTRAINT bookings_student_mentor_different_check
@@ -192,7 +239,9 @@ CREATE TABLE bookings (
     CONSTRAINT bookings_duration_minutes_check
         CHECK (duration_minutes IN (30, 45, 60)),
     CONSTRAINT bookings_session_mode_check
-        CHECK (session_mode IN ('Online', 'Offline', 'Hybrid'))
+        CHECK (session_mode IN ('Online', 'Offline', 'Hybrid')),
+    CONSTRAINT bookings_mentor_message_length_check
+        CHECK (mentor_message IS NULL OR char_length(mentor_message) <= 500)
 );
 
 -- Stores discussion topics created by students and mentors.
@@ -251,6 +300,12 @@ BEFORE UPDATE ON bookings
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_at();
 
+CREATE TRIGGER trg_bookings_set_meeting_last_updated
+BEFORE UPDATE OF meeting_mode, meeting_link, meeting_location, mentor_contact, mentor_message, meeting_notes
+ON bookings
+FOR EACH ROW
+EXECUTE FUNCTION set_meeting_last_updated();
+
 CREATE TRIGGER trg_forum_posts_set_updated_at
 BEFORE UPDATE ON forum_posts
 FOR EACH ROW
@@ -288,6 +343,7 @@ CREATE INDEX idx_bookings_status ON bookings(status);
 CREATE INDEX idx_bookings_preferred_date ON bookings(preferred_date);
 CREATE INDEX idx_bookings_student_dashboard ON bookings(student_id, status, created_at DESC);
 CREATE INDEX idx_bookings_mentor_dashboard ON bookings(mentor_id, status, preferred_date, preferred_time);
+CREATE INDEX idx_bookings_last_modified_by ON bookings(last_modified_by);
 CREATE UNIQUE INDEX idx_bookings_unique_pending_request
     ON bookings(student_id, mentor_id, lower(topic), preferred_date)
     WHERE status = 'Pending';

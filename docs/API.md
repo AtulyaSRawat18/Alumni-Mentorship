@@ -244,3 +244,30 @@ Dashboard response details and optimization are documented in [DASHBOARD.md](DAS
 | `404` | Resource or route not found |
 | `409` | Duplicate resource or invalid/racing state transition |
 | `500` | Unexpected server failure |
+## Meeting Coordination API
+
+All routes require an authenticated session. Mentor ownership and booking state are checked by the
+service layer.
+
+### Confirm a session
+
+`PATCH /bookings/:id/confirm`
+
+Confirms a pending booking and atomically stores meeting details. Body fields are `meetingMode`,
+`meetingLink`, `meetingLocation`, `mentorContact`, `mentorMessage`, and `meetingNotes`.
+
+### Edit meeting details
+
+`PATCH /bookings/:id/meeting`
+
+Updates an owned accepted booking. Completed bookings cannot be changed.
+
+### Complete a session
+
+`PATCH /bookings/:id/complete`
+
+Completes an accepted booking only after its scheduled end time. The server calculates the end from
+`preferred_date`, `preferred_time`, and `duration_minutes`.
+
+Booking detail, list, and dashboard responses include a `meeting` object plus `session_end_at` and
+`can_complete`. `meeting.private_notes` is returned only to the owning mentor or an administrator.

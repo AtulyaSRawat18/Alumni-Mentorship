@@ -182,3 +182,16 @@ The Dashboard Service does not query models directly or reproduce grouping and p
 - Production enables secure cookies through `NODE_ENV=production`; deploy behind HTTPS and a trusted proxy.
 - Configure a fixed trusted CORS origin, rate limiting, CSRF protection, structured logging, and managed secrets before public deployment.
 - Automated unit and integration coverage is not yet present. Prioritize authorization matrices, state-transition races, validation boundaries, and repository integration tests.
+## Meeting Coordination Rules
+
+- Only the assigned mentor may confirm or edit a session.
+- Confirmation requires a `Pending` booking and changes it to `Accepted` in the same transaction as
+  the meeting-detail update.
+- Google Meet, Zoom, Microsoft Teams, and Other require an HTTP(S) meeting URL.
+- In Person requires a location. Phone Call does not require a link.
+- Mentor contact accepts email, phone, LinkedIn, or website formats.
+- Mentor messages are limited to 500 characters and HTML markup is rejected.
+- Private notes are mentor/admin-only response data.
+- Meeting information is editable only while a booking is `Accepted`.
+- Completion requires the current server time to be at or after the calculated session end.
+- Row locks serialize concurrent confirmation, edit, and completion attempts.

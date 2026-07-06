@@ -102,6 +102,45 @@ async function cancelBooking(req, res, next) {
     }
 }
 
+async function confirmBooking(req, res, next) {
+    try {
+        const booking = await bookingService.confirmBooking(req.session, req.params.id, req.body);
+        return res.status(200).json({
+            success: true,
+            message: 'Mentorship session confirmed successfully.',
+            booking
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+async function updateMeetingDetails(req, res, next) {
+    try {
+        const booking = await bookingService.updateMeetingDetails(req.session, req.params.id, req.body);
+        return res.status(200).json({
+            success: true,
+            message: 'Meeting details updated successfully.',
+            booking
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+async function completeBooking(req, res, next) {
+    try {
+        const booking = await bookingService.completeBooking(req.session, req.params.id);
+        return res.status(200).json({
+            success: true,
+            message: 'Mentorship session completed successfully.',
+            booking
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
 module.exports = {
     createBooking,
     getMyBookings,
@@ -109,5 +148,8 @@ module.exports = {
     getMentorBookings,
     getStudentBookings,
     updateBookingStatus,
-    cancelBooking
+    cancelBooking,
+    confirmBooking,
+    updateMeetingDetails,
+    completeBooking
 };

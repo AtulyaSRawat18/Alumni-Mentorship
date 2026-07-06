@@ -3,8 +3,10 @@ const createHttpError = require('../utils/http-error');
 
 const VALID_DURATIONS = [30, 45, 60];
 const VALID_SESSION_MODES = ['Online', 'Offline', 'Hybrid'];
+const MEETING_MODES = ['Google Meet', 'Zoom', 'Microsoft Teams', 'Phone Call', 'In Person', 'Other'];
+const LINK_REQUIRED_MODES = ['Google Meet', 'Zoom', 'Microsoft Teams', 'Other'];
 const BOOKING_STATUSES = ['Pending', 'Accepted', 'Completed', 'Rejected', 'Cancelled'];
-const MENTOR_STATUS_UPDATES = ['Accepted', 'Rejected', 'Completed'];
+const MENTOR_MESSAGE_MAX_LENGTH = 500;
 
 function normalizeString(value) {
     if (value === undefined || value === null) {
@@ -95,7 +97,13 @@ function validateBookingPayload(body) {
     };
 }
 
-function sanitizeBookingDetails(booking) {
+function sessionEndDate(booking) {
+    const start = new Date(`${booking.preferred_date}T${booking.preferred_time}:00`);
+    if (Number.isNaN(start.getTime())) return null;
+    return new Date(start.getTime() + Number(booking.duration_minutes) * 60 * 1000);
+}
+
+function sanitizeBookingDetails(booking, viewerRole) {
     if (!booking) {
         return null;
     }
@@ -132,8 +140,82 @@ function sanitizeBookingDetails(booking) {
         session_mode: booking.session_mode,
         status: booking.status,
         message: booking.message,
-        created_at: booking.created_at
+        created_at: booking.created_at,
+        meeting: booking.meeting_mode ? {
+            mode: booking.meeting_mode,
+            link: booking.meeting_link,
+            location: booking.meeting_location,
+            mentor_contact: booking.mentor_contact,
+            mentor_message: booking.mentor_message,
+            last_updated: booking.meeting_last_updated,
+            ...(viewerRole === 'Mentor' || viewerRole === 'Admin'
+                ? { private_notes: booking.meeting_notes }
+                : {})
+        } : null,
+        session_end_at: sessionEndDate(booking)?.toISOString() || null,
+        can_complete: booking.status === 'Accepted'
+            && Boolean(sessionEndDate(booking))
+            && new Date() >= sessionEndDate(booking)
     };
+}
+
+function optionalMeetingString(value, fieldName, maximum = 1000) {
+    const text = normalizeString(value);
+    if (text.length > maximum) {
+        throw createHttpError(400, `${fieldName} must not exceed ${maximum} characters.`);
+    }
+    return text || null;
+}
+
+function isHttpUrl(value) {
+    try {
+        const url = new URL(value);
+        return url.protocol === 'http:' || url.protocol === 'https:';
+    } catch (error) {
+        return false;
+    }
+}
+
+function isValidContact(value) {
+    if (!value) return true;
+    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const phone = /^\+?[0-9][0-9\s().-]{6,19}$/;
+    return email.test(value) || phone.test(value) || isHttpUrl(value);
+}
+
+function rejectMarkup(value, fieldName) {
+    if (value && /<\/?[a-z][^>]*>/i.test(value)) {
+        throw createHttpError(400, `${fieldName} must not contain HTML.`);
+    }
+}
+
+function validateMeetingDetails(body) {
+    const meetingMode = normalizeString(body.meetingMode ?? body.meeting_mode);
+    const meetingLink = optionalMeetingString(body.meetingLink ?? body.meeting_link, 'meetingLink');
+    const meetingLocation = optionalMeetingString(body.meetingLocation ?? body.meeting_location, 'meetingLocation', 500);
+    const mentorContact = optionalMeetingString(body.mentorContact ?? body.mentor_contact, 'mentorContact', 500);
+    const mentorMessage = optionalMeetingString(body.mentorMessage ?? body.mentor_message, 'mentorMessage', MENTOR_MESSAGE_MAX_LENGTH);
+    const meetingNotes = optionalMeetingString(body.meetingNotes ?? body.meeting_notes, 'meetingNotes', 2000);
+
+    if (!MEETING_MODES.includes(meetingMode)) {
+        throw createHttpError(400, `meetingMode must be one of: ${MEETING_MODES.join(', ')}.`);
+    }
+    if (LINK_REQUIRED_MODES.includes(meetingMode) && !meetingLink) {
+        throw createHttpError(400, `meetingLink is required for ${meetingMode}.`);
+    }
+    if (meetingLink && !isHttpUrl(meetingLink)) {
+        throw createHttpError(400, 'meetingLink must be a valid http or https URL.');
+    }
+    if (meetingMode === 'In Person' && !meetingLocation) {
+        throw createHttpError(400, 'meetingLocation is required for In Person sessions.');
+    }
+    if (!isValidContact(mentorContact)) {
+        throw createHttpError(400, 'mentorContact must be an email, phone number, LinkedIn URL, or website URL.');
+    }
+    rejectMarkup(mentorMessage, 'mentorMessage');
+    rejectMarkup(meetingNotes, 'meetingNotes');
+
+    return { meetingMode, meetingLink, meetingLocation, mentorContact, mentorMessage, meetingNotes };
 }
 
 function assertLoggedIn(session) {
@@ -158,21 +240,21 @@ function assertMentor(session) {
     }
 }
 
-function groupBookingsByStatus(bookings) {
+function groupBookingsByStatus(bookings, viewerRole) {
     const grouped = Object.fromEntries(BOOKING_STATUSES.map((status) => [status, []]));
 
     for (const booking of bookings) {
         if (grouped[booking.status]) {
-            grouped[booking.status].push(sanitizeBookingDetails(booking));
+            grouped[booking.status].push(sanitizeBookingDetails(booking, viewerRole));
         }
     }
 
     return grouped;
 }
 
-async function requireBooking(bookingId) {
+async function requireBooking(bookingId, client, options) {
     const id = parsePositiveInteger(bookingId, 'booking id');
-    const booking = await bookingModel.findBookingDetailsById(id);
+    const booking = await bookingModel.findBookingDetailsById(id, client, options);
 
     if (!booking) {
         throw createHttpError(404, 'Booking not found.');
@@ -244,14 +326,14 @@ async function createBooking(session, body) {
         throw error;
     }
 
-    return sanitizeBookingDetails(booking);
+    return sanitizeBookingDetails(booking, session.role);
 }
 
 async function getMyBookings(session) {
     assertStudent(session);
 
     const bookings = await bookingModel.findBookingsByStudentId(session.userId);
-    return bookings.map(sanitizeBookingDetails);
+    return bookings.map(booking => sanitizeBookingDetails(booking, session.role));
 }
 
 async function getBookingById(session, bookingId) {
@@ -266,35 +348,97 @@ async function getBookingById(session, bookingId) {
         throw createHttpError(403, 'You are not allowed to view this booking.');
     }
 
-    return sanitizeBookingDetails(booking);
+    return sanitizeBookingDetails(booking, session.role);
 }
 
 async function getMentorBookings(session) {
     assertMentor(session);
     const bookings = await bookingModel.findBookingsByMentorId(session.userId);
-    return groupBookingsByStatus(bookings);
+    return groupBookingsByStatus(bookings, session.role);
 }
 
 async function getStudentBookings(session) {
     assertStudent(session);
     const bookings = await bookingModel.findBookingsByStudentId(session.userId);
-    return groupBookingsByStatus(bookings);
+    return groupBookingsByStatus(bookings, session.role);
+}
+
+async function confirmBooking(session, bookingId, body) {
+    assertMentor(session);
+    return bookingModel.withTransaction(async client => {
+        const booking = await requireBooking(bookingId, client, { forUpdate: true });
+        if (booking.mentor_id !== session.userId) {
+            throw createHttpError(403, 'You can only confirm bookings assigned to you.');
+        }
+        if (booking.status !== 'Pending') {
+            throw createHttpError(409, 'Only Pending bookings can be confirmed.');
+        }
+        const details = validateMeetingDetails(body);
+        const updated = await bookingModel.saveMeetingDetails(client, {
+            bookingId: booking.booking_id,
+            mentorId: session.userId,
+            ...details,
+            acceptBooking: true
+        });
+        return sanitizeBookingDetails(updated, session.role);
+    });
+}
+
+async function updateMeetingDetails(session, bookingId, body) {
+    assertMentor(session);
+    return bookingModel.withTransaction(async client => {
+        const booking = await requireBooking(bookingId, client, { forUpdate: true });
+        if (booking.mentor_id !== session.userId) {
+            throw createHttpError(403, 'You can only edit your own meeting details.');
+        }
+        if (booking.status !== 'Accepted') {
+            throw createHttpError(409, 'Meeting details can only be edited for Accepted bookings.');
+        }
+        const details = validateMeetingDetails(body);
+        const updated = await bookingModel.saveMeetingDetails(client, {
+            bookingId: booking.booking_id,
+            mentorId: session.userId,
+            ...details
+        });
+        return sanitizeBookingDetails(updated, session.role);
+    });
+}
+
+async function completeBooking(session, bookingId, now = new Date()) {
+    assertMentor(session);
+    return bookingModel.withTransaction(async client => {
+        const booking = await requireBooking(bookingId, client, { forUpdate: true });
+        if (booking.mentor_id !== session.userId) {
+            throw createHttpError(403, 'You can only complete bookings assigned to you.');
+        }
+        if (booking.status !== 'Accepted') {
+            throw createHttpError(409, 'Only Accepted bookings can be completed.');
+        }
+        const sessionEnd = sessionEndDate(booking);
+        if (!sessionEnd || now < sessionEnd) {
+            throw createHttpError(409, 'You can mark this session as completed after the scheduled session ends.');
+        }
+        const updated = await bookingModel.completeAcceptedBooking(client, booking.booking_id, session.userId);
+        return sanitizeBookingDetails(updated, session.role);
+    });
 }
 
 async function updateBookingStatus(session, bookingId, requestedStatus) {
     assertMentor(session);
 
     const status = normalizeString(requestedStatus);
-    if (!MENTOR_STATUS_UPDATES.includes(status)) {
-        throw createHttpError(400, 'status must be Accepted, Rejected, or Completed.');
+    if (status === 'Completed') return completeBooking(session, bookingId);
+    if (status === 'Accepted') {
+        throw createHttpError(400, 'Use the confirm-session endpoint and provide meeting details.');
     }
+    if (status !== 'Rejected') throw createHttpError(400, 'status must be Rejected or Completed.');
 
     const booking = await requireBooking(bookingId);
     if (booking.mentor_id !== session.userId) {
         throw createHttpError(403, 'You can only update bookings assigned to you.');
     }
 
-    const expectedStatus = status === 'Completed' ? 'Accepted' : 'Pending';
+    const expectedStatus = 'Pending';
     if (booking.status !== expectedStatus) {
         throw createHttpError(409, `Only ${expectedStatus} bookings can become ${status}.`);
     }
@@ -311,7 +455,7 @@ async function updateBookingStatus(session, bookingId, requestedStatus) {
         throw createHttpError(409, 'Booking status changed before this request could be completed.');
     }
 
-    return sanitizeBookingDetails(updated);
+    return sanitizeBookingDetails(updated, session.role);
 }
 
 async function cancelBooking(session, bookingId) {
@@ -338,7 +482,7 @@ async function cancelBooking(session, bookingId) {
         throw createHttpError(409, 'Booking status changed before this request could be completed.');
     }
 
-    return sanitizeBookingDetails(updated);
+    return sanitizeBookingDetails(updated, session.role);
 }
 
 function compareScheduledBookings(left, right) {
@@ -361,7 +505,7 @@ async function getStudentDashboardData(session) {
         bookingModel.findBookingsByStudentId(session.userId),
         bookingModel.getStudentBookingStats(session.userId)
     ]);
-    const grouped = groupBookingsByStatus(rows);
+    const grouped = groupBookingsByStatus(rows, session.role);
     const today = getLocalDateString();
 
     return {
@@ -381,7 +525,7 @@ async function getMentorDashboardData(session) {
         bookingModel.findBookingsByMentorId(session.userId),
         bookingModel.getMentorBookingStats(session.userId)
     ]);
-    const grouped = groupBookingsByStatus(rows);
+    const grouped = groupBookingsByStatus(rows, session.role);
     const today = getLocalDateString();
 
     return {
@@ -402,6 +546,11 @@ module.exports = {
     getStudentBookings,
     updateBookingStatus,
     cancelBooking,
+    confirmBooking,
+    updateMeetingDetails,
+    completeBooking,
     getStudentDashboardData,
-    getMentorDashboardData
+    getMentorDashboardData,
+    validateMeetingDetails,
+    sessionEndDate
 };

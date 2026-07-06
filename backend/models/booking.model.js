@@ -23,6 +23,14 @@ const BOOKING_DETAILS_SELECT = `
         to_char(b.preferred_time, 'HH24:MI') AS preferred_time,
         b.duration_minutes,
         b.session_mode,
+        b.meeting_mode,
+        b.meeting_link,
+        b.meeting_location,
+        b.mentor_contact,
+        b.mentor_message,
+        b.meeting_last_updated,
+        b.meeting_notes,
+        b.last_modified_by,
         b.status,
         b.message,
         b.created_at
@@ -141,14 +149,75 @@ async function updateBookingStatus({ bookingId, ownerId, ownerType, status, expe
     return findBookingDetailsById(result.rows[0].id);
 }
 
-async function findBookingDetailsById(bookingId) {
-    const result = await pool.query(
+async function findBookingDetailsById(bookingId, client = pool, options = {}) {
+    const lockClause = options.forUpdate ? ' FOR UPDATE OF b' : '';
+    const result = await client.query(
         `${BOOKING_DETAILS_SELECT}
-         WHERE b.id = $1`,
+         WHERE b.id = $1${lockClause}`,
         [bookingId]
     );
 
     return result.rows[0] || null;
+}
+
+async function withTransaction(work) {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        const result = await work(client);
+        await client.query('COMMIT');
+        return result;
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+}
+
+async function saveMeetingDetails(client, {
+    bookingId,
+    mentorId,
+    meetingMode,
+    meetingLink,
+    meetingLocation,
+    mentorContact,
+    mentorMessage,
+    meetingNotes,
+    acceptBooking = false
+}) {
+    const result = await client.query(
+        `UPDATE bookings
+         SET meeting_mode = $1,
+             meeting_link = $2,
+             meeting_location = $3,
+             mentor_contact = $4,
+             mentor_message = $5,
+             meeting_notes = $6,
+             last_modified_by = $7,
+             status = CASE WHEN $8::boolean THEN 'Accepted' ELSE status END
+         WHERE id = $9
+           AND mentor_id = $7
+         RETURNING id`,
+        [meetingMode, meetingLink, meetingLocation, mentorContact, mentorMessage, meetingNotes,
+            mentorId, acceptBooking, bookingId]
+    );
+    return result.rows[0]
+        ? findBookingDetailsById(result.rows[0].id, client)
+        : null;
+}
+
+async function completeAcceptedBooking(client, bookingId, mentorId) {
+    const result = await client.query(
+        `UPDATE bookings
+         SET status = 'Completed', last_modified_by = $1
+         WHERE id = $2 AND mentor_id = $1 AND status = 'Accepted'
+         RETURNING id`,
+        [mentorId, bookingId]
+    );
+    return result.rows[0]
+        ? findBookingDetailsById(result.rows[0].id, client)
+        : null;
 }
 
 async function getStudentBookingStats(studentId) {
@@ -186,6 +255,9 @@ module.exports = {
     findBookingsByMentorId,
     updateBookingStatus,
     findBookingDetailsById,
+    withTransaction,
+    saveMeetingDetails,
+    completeAcceptedBooking,
     getStudentBookingStats,
     getMentorBookingStats
 };

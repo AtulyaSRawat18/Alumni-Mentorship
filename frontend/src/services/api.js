@@ -37,7 +37,10 @@ export const bookingApi = {
   create: data => api.post('/bookings', data), my: () => api.get('/bookings/my'),
   student: () => api.get('/bookings/student'), mentor: () => api.get('/bookings/mentor'),
   get: id => api.get(`/bookings/${id}`), setStatus: (id, status) => api.patch(`/bookings/${id}/status`, { status }),
-  cancel: id => api.patch(`/bookings/${id}/cancel`)
+  cancel: id => api.patch(`/bookings/${id}/cancel`),
+  confirm: (id, data) => api.patch(`/bookings/${id}/confirm`, data),
+  updateMeeting: (id, data) => api.patch(`/bookings/${id}/meeting`, data),
+  complete: id => api.patch(`/bookings/${id}/complete`)
 };
 export const forumApi = {
   posts: params => api.get('/forum/posts', { params }), post: id => api.get(`/forum/posts/${id}`),

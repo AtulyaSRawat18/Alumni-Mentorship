@@ -99,3 +99,9 @@ Apply to an older database in this order:
 5. `backend_release_optimization_migration.sql`
 
 The discussion migration is non-destructive and leaves legacy `posts/comments` tables untouched if they existed. New application code exclusively uses `forum_posts/forum_comments`.
+## Meeting Coordination Extension
+
+Apply `database/meeting_coordination_migration.sql` after the booking migrations. It adds the
+`meeting_mode_enum`, meeting connection and instruction fields, a `last_modified_by` mentor
+reference, and a trigger-maintained `meeting_last_updated` timestamp. The migration is idempotent
+and retains existing booking records.

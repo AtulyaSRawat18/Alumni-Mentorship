@@ -133,3 +133,8 @@ curl -b cookies.txt http://localhost:3000/dashboard/student
 - All five migrations applied successfully to the configured older database.
 - A disposable end-to-end scenario passed through signup, login, Mentor profile creation, booking creation, acceptance, completion, forum post/comment creation, both dashboards, and wrong-role denial.
 - Temporary release-test users were deleted afterward; dependent data was removed by foreign-key cascades.
+## Meeting Coordination Tests
+
+Run `npm test` to verify meeting-mode requirements, URL/contact validation, markup rejection,
+mentor ownership, student private-note isolation, transactional confirmation, and completion-time
+enforcement. Run `npm run build` after frontend changes.

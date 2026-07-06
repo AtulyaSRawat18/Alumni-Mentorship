@@ -112,6 +112,19 @@ VALUES
         'Rejected'
     );
 
+-- Accepted demo sessions include student-visible coordination details.
+UPDATE bookings
+SET
+    meeting_mode = 'Google Meet',
+    meeting_link = 'https://meet.google.com/nalum-demo-session',
+    mentor_contact = 'vikram.rao@alumni.example.com',
+    mentor_message = 'Your session is confirmed. Please join five minutes early with your project notes ready.',
+    meeting_notes = 'Review the project architecture before the call.',
+    last_modified_by = mentor_id
+WHERE student_id = (SELECT id FROM users WHERE email = 'meera.iyer@student.example.com')
+  AND mentor_id = (SELECT id FROM users WHERE email = 'vikram.rao@alumni.example.com')
+  AND status = 'Accepted';
+
 INSERT INTO forum_posts (author_id, title, body, category)
 VALUES
     (

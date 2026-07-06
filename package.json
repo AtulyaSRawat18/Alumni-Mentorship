@@ -12,6 +12,7 @@
     "dev": "vite --host 0.0.0.0",
     "dev:backend": "nodemon backend/server.js",
     "seed:demo": "node database/seed-demo.js",
+    "test": "node --test tests",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0"
   },

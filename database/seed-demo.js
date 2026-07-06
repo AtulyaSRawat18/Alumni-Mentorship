@@ -181,6 +181,17 @@ async function main() {
                 [studentIds[i], mentorIds[i], requests[i][0], i, i % 2 ? '18:30' : '17:00', mentors[i].duration,
                     mentors[i].mode === 'Offline' ? 'Offline' : 'Online', requests[i][1], i < 3 ? 'Accepted' : 'Pending']
             );
+            if (i < 3) {
+                await client.query(
+                    `UPDATE bookings
+                     SET meeting_mode='Google Meet', meeting_link=$1, mentor_contact=$2,
+                         mentor_message=$3, meeting_notes=$4, last_modified_by=$5
+                     WHERE student_id=$6 AND mentor_id=$5 AND topic=$7 AND status='Accepted'`,
+                    [`https://meet.google.com/nalum-demo-${i + 1}`, mentors[i].email,
+                        'Your session is confirmed. Please join five minutes early with your questions ready.',
+                        'Review the student request and prepare two actionable next steps.', mentorIds[i], studentIds[i], requests[i][0]]
+                );
+            }
         }
 
         await client.query('COMMIT');

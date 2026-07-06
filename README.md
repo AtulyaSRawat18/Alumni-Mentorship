@@ -68,6 +68,27 @@ Routes select middleware and controller handlers. Controllers read HTTP input an
 
 The lifecycle is complete through `Accepted -> Completed`; terminal bookings cannot be modified.
 
+### Meeting Coordination
+
+Accepting a request is a transactional session-confirmation operation. The mentor must provide a
+meeting mode and the mode-specific connection details before the booking becomes `Accepted`.
+
+```text
+Pending -> Confirm with meeting details -> Accepted -> Scheduled end reached -> Completed
+```
+
+- Supported modes: Google Meet, Zoom, Microsoft Teams, Phone Call, In Person, and Other.
+- Online modes require a valid HTTP(S) meeting link; in-person sessions require a venue.
+- Mentors may edit meeting details only on their own accepted bookings.
+- Private mentor notes are never included in student responses.
+- Meeting changes refresh `meeting_last_updated` through a database trigger.
+- Completion is rejected until the backend-calculated end time (date + start time + duration).
+- Completed bookings are immutable but retain their meeting history.
+
+Meeting coordination follows the existing route -> controller -> service -> model architecture.
+Validation, authorization, state transitions, and transaction orchestration remain in the service;
+models contain only database operations.
+
 ### Discussion Forum
 
 - Student- and Mentor-only forum access
