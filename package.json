@@ -1,0 +1,54 @@
+{
+  "name": "nalum-project",
+  "version": "1.0.0",
+  "description": "A simple full-stack Alumni Mentorship Platform that connects students with alumni mentors. Students can browse mentor profiles, request mentorship sessions, and participate in an open discussion forum.",
+  "main": "backend/server.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "vite --host 0.0.0.0",
+    "dev:backend": "nodemon backend/server.js",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AtulyaSRawat18/Alumni-Mentorship.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AtulyaSRawat18/Alumni-Mentorship/issues"
+  },
+  "homepage": "https://github.com/AtulyaSRawat18/Alumni-Mentorship#readme",
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "alumni",
+    "mentorship",
+    "react",
+    "express",
+    "postgresql"
+  ],
+  "author": "Atulya S. Rawat",
+  "license": "ISC",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "axios": "^1.7.9",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "pg": "^8.22.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.1.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "nodemon": "^3.1.14",
+    "vite": "^6.0.5"
+  }
+}

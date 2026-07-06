@@ -1,0 +1,3 @@
+import { Outlet } from 'react-router-dom';
+
+export default function AuthLayout() { return <div className="auth-layout"><section className="auth-story"><div className="brand brand--light"><span className="brand__mark">N</span><strong>NALUM</strong></div><div className="auth-story__copy"><p className="eyebrow">Alumni · students · opportunity</p><h1>Guidance changes the path ahead.</h1><p>Find alumni who have walked your road, learn from real experience, and build momentum with every conversation.</p><div className="auth-quote"><span>“</span><p>The right mentor helps you see possibilities that were already within reach.</p></div></div><small>A university mentorship community</small></section><main className="auth-main"><Outlet /></main></div>; }

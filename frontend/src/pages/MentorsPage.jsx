@@ -1,0 +1,15 @@
+import { useEffect, useState } from 'react';
+import { mentorApi, getErrorMessage } from '../services/api';
+import { MentorCard } from '../components/content';
+import { EmptyState, ErrorState, LoadingScreen, PageHeader, Pagination, SearchBar } from '../components/ui';
+
+export default function MentorsPage() {
+  const [filters, setFilters] = useState({ search: '', industry: '', experience: '', sessionMode: '', accepting: 'true', sort: 'newest', page: 1, limit: 9 });
+  const [state, setState] = useState({ items: [], pagination: {}, loading: true, error: null });
+  useEffect(() => { const timer = setTimeout(async () => { setState(s => ({ ...s, loading: true, error: null })); try { const { data } = await mentorApi.list(Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''))); setState({ items: data.data, pagination: data.pagination, loading: false, error: null }); } catch (error) { setState(s => ({ ...s, loading: false, error })); } }, 250); return () => clearTimeout(timer); }, [filters]);
+  const set = (key, value) => setFilters(current => ({ ...current, [key]: value, page: key === 'page' ? value : 1 }));
+  return <div className="page fade-in"><PageHeader eyebrow="Mentor directory" title="Learn from people who’ve been there" description="Search alumni by expertise, industry, experience, and the way you prefer to meet." />
+    <div className="filter-bar"><SearchBar value={filters.search} onChange={value => set('search', value)} placeholder="Search name, company, skill or topic" /><select aria-label="Industry" value={filters.industry} onChange={e => set('industry', e.target.value)}><option value="">All industries</option><option>Software</option><option>Artificial Intelligence</option><option>Cybersecurity</option><option>Finance</option></select><select aria-label="Experience" value={filters.experience} onChange={e => set('experience', e.target.value)}><option value="">Any experience</option><option>0-2</option><option>3-5</option><option>5-10</option><option>10+</option></select><select aria-label="Session mode" value={filters.sessionMode} onChange={e => set('sessionMode', e.target.value)}><option value="">Any format</option><option>Online</option><option>Offline</option><option>Hybrid</option></select><select aria-label="Sort" value={filters.sort} onChange={e => set('sort', e.target.value)}><option value="newest">Newest mentors</option><option value="name">Name</option><option value="experience">Experience</option></select></div>
+    {state.loading ? <LoadingScreen compact /> : state.error ? <ErrorState message={getErrorMessage(state.error)} /> : state.items.length ? <><div className="mentor-grid">{state.items.map(mentor => <MentorCard key={mentor.id} mentor={mentor} />)}</div><Pagination page={state.pagination.current_page || 1} totalPages={state.pagination.total_pages || 1} onChange={page => set('page', page)} /></> : <EmptyState title="No mentors match these filters" description="Try broadening your search or clearing a filter." />}
+  </div>;
+}

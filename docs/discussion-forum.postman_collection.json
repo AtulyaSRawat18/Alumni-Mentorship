@@ -1,0 +1,94 @@
+{
+  "info": {
+    "name": "NALUM - Discussion Forum",
+    "description": "End-to-end forum workflow. Set valid Student or Mentor credentials, then run the collection in order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "email", "value": "student@example.com" },
+    { "key": "password", "value": "password" },
+    { "key": "postId", "value": "" },
+    { "key": "commentId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}" },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Authenticated', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Create Post",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"Preparing for backend interviews\",\n  \"body\": \"What topics should I prioritize for backend interviews?\",\n  \"category\": \"Career Guidance\"\n}" },
+        "url": "{{baseUrl}}/forum/posts"
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Post created', () => pm.response.to.have.status(201));", "const json = pm.response.json();", "pm.expect(json.post.author).to.be.an('object');", "pm.collectionVariables.set('postId', json.post.post_id);"] } }]
+    },
+    {
+      "name": "List and Search Posts",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/forum/posts?category=Career%20Guidance&keyword=backend&sort=most%20commented&page=1&limit=20"
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Filtered list returned', () => {", "  pm.response.to.have.status(200);", "  pm.expect(pm.response.json().posts).to.be.an('array');", "  pm.expect(pm.response.json().pagination).to.be.an('object');", "});"] } }]
+    },
+    {
+      "name": "Get Post",
+      "request": { "method": "GET", "url": "{{baseUrl}}/forum/posts/{{postId}}" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Joined post returned', () => {", "  pm.response.to.have.status(200);", "  pm.expect(pm.response.json().post.author).to.have.property('full_name');", "});"] } }]
+    },
+    {
+      "name": "Edit Own Post",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"body\": \"Which system design and database topics should I prioritize?\"\n}" },
+        "url": "{{baseUrl}}/forum/posts/{{postId}}"
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Post updated', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Create Comment",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"body\": \"Start with HTTP, SQL, API design, caching, and observability.\"\n}" },
+        "url": "{{baseUrl}}/forum/posts/{{postId}}/comments"
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Comment created', () => pm.response.to.have.status(201));", "const json = pm.response.json();", "pm.expect(json.comment.author).to.be.an('object');", "pm.collectionVariables.set('commentId', json.comment.comment_id);"] } }]
+    },
+    {
+      "name": "List Post Comments",
+      "request": { "method": "GET", "url": "{{baseUrl}}/forum/posts/{{postId}}/comments" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Comments returned', () => {", "  pm.response.to.have.status(200);", "  pm.expect(pm.response.json().comments).to.be.an('array');", "});"] } }]
+    },
+    {
+      "name": "Edit Own Comment",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"body\": \"Start with HTTP, SQL, API design, caching, testing, and observability.\"\n}" },
+        "url": "{{baseUrl}}/comments/{{commentId}}"
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Comment updated', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Delete Own Comment",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/comments/{{commentId}}" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Comment deleted', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Delete Own Post",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/forum/posts/{{postId}}" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Post deleted', () => pm.response.to.have.status(200));"] } }]
+    }
+  ]
+}

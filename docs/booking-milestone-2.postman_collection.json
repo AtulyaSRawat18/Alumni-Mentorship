@@ -1,0 +1,95 @@
+{
+  "info": {
+    "name": "NALUM - Booking Milestone 2",
+    "description": "Booking management tests. Replace credentials and booking IDs with records from your database. Login requests switch the retained session cookie.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "mentorEmail", "value": "mentor@example.com" },
+    { "key": "mentorPassword", "value": "password" },
+    { "key": "studentEmail", "value": "student@example.com" },
+    { "key": "studentPassword", "value": "password" },
+    { "key": "acceptBookingId", "value": "1" },
+    { "key": "rejectBookingId", "value": "2" },
+    { "key": "cancelBookingId", "value": "3" },
+    { "key": "detailBookingId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Mentor workflow",
+      "item": [
+        {
+          "name": "Login as Mentor",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{mentorEmail}}\",\n  \"password\": \"{{mentorPassword}}\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Login succeeds', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Get Mentor Dashboard",
+          "request": { "method": "GET", "url": "{{baseUrl}}/bookings/mentor" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Returns grouped bookings', () => {", "  pm.response.to.have.status(200);", "  const groups = pm.response.json().bookings;", "  ['Pending','Accepted','Completed','Rejected','Cancelled'].forEach(s => pm.expect(groups[s]).to.be.an('array'));", "});"] } }]
+        },
+        {
+          "name": "Accept Pending Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Accepted\"\n}" },
+            "url": "{{baseUrl}}/bookings/{{acceptBookingId}}/status"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Booking is accepted', () => {", "  pm.response.to.have.status(200);", "  pm.expect(pm.response.json().booking.status).to.eql('Accepted');", "});"] } }]
+        },
+        {
+          "name": "Reject Pending Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Rejected\"\n}" },
+            "url": "{{baseUrl}}/bookings/{{rejectBookingId}}/status"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Booking is rejected', () => {", "  pm.response.to.have.status(200);", "  pm.expect(pm.response.json().booking.status).to.eql('Rejected');", "});"] } }]
+        },
+        {
+          "name": "Get Booking Details as Mentor",
+          "request": { "method": "GET", "url": "{{baseUrl}}/bookings/{{detailBookingId}}" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Details include joined entities', () => {", "  pm.response.to.have.status(200);", "  const booking = pm.response.json().booking;", "  pm.expect(booking.student).to.be.an('object');", "  pm.expect(booking.mentor).to.be.an('object');", "  pm.expect(booking.mentor).to.have.property('profile');", "});"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Student workflow",
+      "item": [
+        {
+          "name": "Login as Student",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Login succeeds', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Get Student Dashboard",
+          "request": { "method": "GET", "url": "{{baseUrl}}/bookings/student" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Returns grouped bookings', () => {", "  pm.response.to.have.status(200);", "  const groups = pm.response.json().bookings;", "  ['Pending','Accepted','Completed','Rejected','Cancelled'].forEach(s => pm.expect(groups[s]).to.be.an('array'));", "});"] } }]
+        },
+        {
+          "name": "Cancel Pending Booking",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/bookings/{{cancelBookingId}}/cancel" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Booking is cancelled', () => {", "  pm.response.to.have.status(200);", "  pm.expect(pm.response.json().booking.status).to.eql('Cancelled');", "});"] } }]
+        },
+        {
+          "name": "Get Booking Details as Student",
+          "request": { "method": "GET", "url": "{{baseUrl}}/bookings/{{detailBookingId}}" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Booking details returned', () => pm.response.to.have.status(200));"] } }]
+        }
+      ]
+    }
+  ]
+}

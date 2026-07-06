@@ -1,0 +1,160 @@
+Alumni Mentorship Platform - Project Context
+===========================================
+
+Purpose
+-------
+Build a simple full-stack Alumni Mentorship Platform where students can connect with alumni mentors, request mentorship sessions, and participate in an open discussion forum.
+
+Acknowledged Tech Stack
+-----------------------
+Frontend: HTML + CSS + Vanilla JS
+Reason: Learn fundamentals.
+
+Backend: Node.js + Express
+Reason: Simple and industry relevant.
+
+Database: PostgreSQL
+Reason: Proper relational database.
+
+Authentication: Basic session auth built manually
+Reason: Understand authentication principles.
+
+API: REST
+Reason: Simpler than GraphQL.
+
+Version Control: Git
+Reason: Essential.
+
+Deployment: Localhost initially
+Reason: Focus on system design.
+
+Current Database Files
+----------------------
+database/schema.sql
+- Creates all PostgreSQL tables, constraints, indexes, and triggers.
+- Tables: users, mentor_profiles, bookings, posts, comments.
+
+database/seed.sql
+- Adds 3 students, 3 mentors, mentor profiles, 5 bookings, 5 posts, and 10 comments.
+
+How to View SQL in pgAdmin
+--------------------------
+1. Open pgAdmin.
+2. Connect to the PostgreSQL server.
+3. Create a database named alumni_platform if it does not already exist.
+4. Select alumni_platform.
+5. Open Tools > Query Tool.
+6. Paste and run database/schema.sql.
+7. Paste and run database/seed.sql.
+8. Refresh Schemas > public > Tables.
+9. Right-click a table and select View/Edit Data > All Rows to inspect records.
+
+Backend Structure to Build Later
+--------------------------------
+backend/
+  src/
+    app.js
+    server.js
+    config/
+      database.js
+      session.js
+    middleware/
+      require_auth.js
+      require_role.js
+      error_handler.js
+    routes/
+      auth_routes.js
+      mentor_routes.js
+      booking_routes.js
+      post_routes.js
+      comment_routes.js
+      dashboard_routes.js
+    controllers/
+      auth_controller.js
+      mentor_controller.js
+      booking_controller.js
+      post_controller.js
+      comment_controller.js
+      dashboard_controller.js
+    models/
+      user_model.js
+      mentor_profile_model.js
+      booking_model.js
+      post_model.js
+      comment_model.js
+
+Backend Responsibilities
+------------------------
+- Connect to PostgreSQL.
+- Expose REST API routes.
+- Hash passwords during registration.
+- Verify passwords during login.
+- Create and destroy sessions.
+- Validate request data.
+- Enforce role-based access where needed.
+- Return JSON responses to frontend.
+
+Suggested REST API
+------------------
+POST   /api/auth/register
+POST   /api/auth/login
+POST   /api/auth/logout
+GET    /api/auth/me
+
+GET    /api/mentors
+GET    /api/mentors/:id
+POST   /api/mentors/profile
+PUT    /api/mentors/profile
+
+GET    /api/bookings
+POST   /api/bookings
+PATCH  /api/bookings/:id/status
+
+GET    /api/posts
+POST   /api/posts
+GET    /api/posts/:id
+PUT    /api/posts/:id
+DELETE /api/posts/:id
+
+POST   /api/posts/:postId/comments
+PUT    /api/comments/:id
+DELETE /api/comments/:id
+
+GET    /api/dashboard
+
+Frontend Structure to Build Later
+---------------------------------
+frontend/
+  index.html
+  mentors.html
+  bookings.html
+  forum.html
+  dashboard.html
+  css/
+    styles.css
+  js/
+    api.js
+    auth.js
+    mentors.js
+    bookings.js
+    forum.js
+    dashboard.js
+
+Frontend Responsibilities
+-------------------------
+- Render login/register forms.
+- Display mentor profiles.
+- Allow students to create booking requests.
+- Allow mentors to update booking status.
+- Display forum posts and comments.
+- Allow authenticated users to create posts and comments.
+- Display dashboard summaries using backend API data.
+
+Important Design Notes
+----------------------
+- Keep dashboard data derived from existing tables.
+- Do not create a separate dashboard table.
+- Keep SQL normalized.
+- Keep auth simple, but never store plain text passwords.
+- Keep API responses predictable and JSON-based.
+- Keep frontend plain and understandable before adding advanced tooling.

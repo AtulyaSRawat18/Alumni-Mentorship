@@ -1,0 +1,60 @@
+{
+  "info": {
+    "name": "NALUM - Booking Milestone 1",
+    "description": "Booking creation examples. Run Login first so Postman retains the session cookie.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "studentEmail", "value": "student@example.com" },
+    { "key": "studentPassword", "value": "password" },
+    { "key": "mentorId", "value": "4" },
+    { "key": "bookingId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Login as Student",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Create Booking",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mentorId\": {{mentorId}},\n  \"topic\": \"System Design\",\n  \"preferredDate\": \"2026-08-10\",\n  \"preferredTime\": \"18:00\",\n  \"durationMinutes\": 45,\n  \"sessionMode\": \"Online\",\n  \"message\": \"I would like guidance on backend interview preparation.\"\n}"
+        },
+        "url": "{{baseUrl}}/bookings"
+      }
+    },
+    {
+      "name": "Get My Bookings",
+      "request": { "method": "GET", "url": "{{baseUrl}}/bookings/my" }
+    },
+    {
+      "name": "Get Booking Details",
+      "request": { "method": "GET", "url": "{{baseUrl}}/bookings/{{bookingId}}" }
+    },
+    {
+      "name": "Duplicate Booking (expects 409)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mentorId\": {{mentorId}},\n  \"topic\": \"System Design\",\n  \"preferredDate\": \"2026-08-10\",\n  \"preferredTime\": \"18:00\",\n  \"durationMinutes\": 45,\n  \"sessionMode\": \"Online\",\n  \"message\": \"This duplicate should be rejected.\"\n}"
+        },
+        "url": "{{baseUrl}}/bookings"
+      }
+    }
+  ]
+}
